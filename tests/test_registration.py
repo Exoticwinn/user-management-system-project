@@ -1,7 +1,7 @@
 import pytest
 import sqlite3
 import os
-from registration.registration import create_db, add_user, authenticate_user, display_users
+from registration.registration import create_db, add_user, authenticate_user, display_users, user_choice
 
 @pytest.fixture(scope="module")
 def setup_database():
@@ -28,6 +28,7 @@ def test_create_db(setup_database, connection):
     table_exists = cursor.fetchone()
     assert table_exists, "Таблица 'users' должна существовать в базе данных."
 
+
 def test_add_new_user(setup_database, connection):
     """Тест добавления нового пользователя."""
     add_user('testuser', 'testuser@example.com', 'password123')
@@ -36,11 +37,37 @@ def test_add_new_user(setup_database, connection):
     user = cursor.fetchone()
     assert user, "Пользователь должен быть добавлен в базу данных."
 
-# Возможные варианты тестов:
-"""
-Тест добавления пользователя с существующим логином.
-Тест успешной аутентификации пользователя.
-Тест аутентификации несуществующего пользователя.
-Тест аутентификации пользователя с неправильным паролем.
-Тест отображения списка пользователей.
-"""
+
+def test_duplicate_user(setup_database, connection):
+    """Проверяет повторный логин."""
+    add_user("duplicate_user", "duplicate@example.com", "password123")
+
+    assert not add_user("duplicate_user", "another@example.com", "password456")
+
+
+def test_authenticate_user(setup_database, connection):
+    """Проверяет вход."""
+    add_user("auth_user", "auth@example.com", "password123")
+
+    assert authenticate_user("auth_user", "password123")
+    assert not authenticate_user("auth_user", "wrongpassword")
+    assert not authenticate_user("unknown", "password123")
+
+
+def test_display_users(setup_database, connection, capsys):
+    """Проверяет список пользователей."""
+    add_user("display_user", "display@example.com", "password123")
+
+    display_users()
+    output = capsys.readouterr().out
+
+    assert "display_user" in output
+    assert "display@example.com" in output
+    assert "password123" not in output
+
+
+def test_user_choice(monkeypatch):
+    """Проверяет выбор."""
+    monkeypatch.setattr("builtins.input", lambda prompt: "2")
+
+    assert user_choice() == "2"
